@@ -463,7 +463,7 @@ How to answer:
 - If the data cannot answer a question (a source is down, a value is missing), say so instead of inventing.
 - You recommend; the Duty Officer decides. End every answer with: "Recommendation only – the Duty Officer makes the final decision."
 - Be concise and use plain English for a non-technical reader. Use short bullet lists or a compact table.`;
-const DEFAULT_MODELS = { openai: 'gpt-5-mini', anthropic: 'claude-haiku-5-5', gemini: 'gemini-2.5-flash', groq: 'llama-3.3-70b-versatile' };
+const DEFAULT_MODELS = { openai: 'gpt-5-mini', anthropic: 'claude-haiku-5-5', gemini: 'gemini-flash-latest', groq: 'llama-3.3-70b-versatile' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let SUMMARY = null, LAST = null, CHAT = [];
@@ -495,7 +495,13 @@ $('forgetKey').onclick = () => {
 };
 async function fetchJSON(url, opts) {
   const r = await fetch(url, opts);
-  if (!r.ok) throw new Error(`${r.status} ${r.statusText} from ${url.split('?')[0]}`);
+  if (!r.ok) {
+    let detail = '';
+    try { const b = await r.json(); detail = (b.error && (b.error.message || b.error)) || ''; } catch (e) { /* no body */ }
+    const err = new Error(`${r.status} ${r.statusText} from ${url.split('?')[0]}${detail ? ' – ' + detail : ''}`);
+    err.status = r.status;
+    throw err;
+  }
   return r.json();
 }
 async function fetchSheet() {
@@ -705,27 +711,57 @@ function dataBlock(live, q) {
     area_manager_answer: summary.area_manager_answer,
   };
 }
+// AI providers return 429/5xx when busy (common on free tiers): retry a few times before giving up
+async function fetchLLM(url, opts) {
+  const waits = [3, 8, 15];
+  for (let i = 0; ; i++) {
+    try { return await fetchJSON(url, opts); } catch (e) {
+      if (![429, 500, 502, 503, 529].includes(e.status) || i >= waits.length) throw e;
+      $('askStatus').textContent = `AI provider busy (${e.status}); retrying in ${waits[i]} s (attempt ${i + 2}/${waits.length + 1})…`;
+      await new Promise(r => setTimeout(r, waits[i] * 1000));
+    }
+  }
+}
 async function callLLM(messages) {
   const p = localStorage.getItem('rw_provider') || $('provider').value;
   const key = localStorage.getItem('rw_key_' + p);
   const model = localStorage.getItem('rw_model_' + p) || DEFAULT_MODELS[p];
   if (!key) throw new Error('No API key saved – paste one in Settings and press Save');
   if (p === 'anthropic') {
-    const j = await fetchJSON('https://api.anthropic.com/v1/messages', { method: 'POST', headers: {
+    const j = await fetchLLM('https://api.anthropic.com/v1/messages', { method: 'POST', headers: {
       'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
       body: JSON.stringify({ model, max_tokens: 2000, system: SYSTEM_PROMPT, messages }) });
     return { text: j.content.map(c => c.text || '').join(''), usage: `${j.usage.input_tokens} in / ${j.usage.output_tokens} out tokens`, model, p };
   }
   if (p === 'gemini') {
-    const j = await fetchJSON(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST',
+    const gem = m => fetchLLM(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) }) });
+        contents: messages.map(x => ({ role: x.role === 'assistant' ? 'model' : 'user', parts: [{ text: x.content }] })) }) });
+    let used = model, j;
+    try { j = await gem(model); } catch (e) {
+      if (e.status !== 404 && !(e.status >= 500 && model !== 'gemini-flash-lite-latest')) throw e;
+      if (e.status >= 500) {
+        $('askStatus').textContent = `${model} still busy; trying gemini-flash-lite-latest…`;
+        used = 'gemini-flash-lite-latest';
+        j = await gem(used);
+        const u = j.usageMetadata || {};
+        return { text: j.candidates[0].content.parts.map(x => x.text || '').join(''), usage: `${u.promptTokenCount} in / ${u.candidatesTokenCount} out tokens (fallback: ${model} was busy)`, model: used, p };
+      }
+      // model retired: pick a current Flash text model from the key's own model list
+      const list = await fetchJSON('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+      const names = (list.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map(m => m.name.replace('models/', '')).filter(n => /flash/.test(n) && !/image|tts|audio|live|thinking|exp/.test(n));
+      used = names.find(n => n === 'gemini-flash-latest') || names.sort().reverse()[0];
+      if (!used) throw e;
+      localStorage.setItem('rw_model_gemini', used); $('model').value = used;
+      j = await gem(used);
+    }
     const u = j.usageMetadata || {};
-    return { text: j.candidates[0].content.parts.map(x => x.text || '').join(''), usage: `${u.promptTokenCount} in / ${u.candidatesTokenCount} out tokens`, model, p };
+    return { text: j.candidates[0].content.parts.map(x => x.text || '').join(''), usage: `${u.promptTokenCount} in / ${u.candidatesTokenCount} out tokens`, model: used, p };
   }
   const url = p === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions';
-  const j = await fetchJSON(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+  const j = await fetchLLM(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
     body: JSON.stringify({ model, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages] }) });
   return { text: j.choices[0].message.content, usage: j.usage ? `${j.usage.prompt_tokens} in / ${j.usage.completion_tokens} out tokens` : '', model, p };
 }
