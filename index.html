@@ -191,6 +191,7 @@
     <button id="dlHist" class="secondary">Download history_summary.json</button>
     <select id="csvTown" style="width:auto"></select>
     <button id="dlCsv" class="secondary">Download that town's daily history CSV (for checking)</button>
+    <button id="rebuildTown" class="secondary">Rebuild that town only (wider river search)</button>
     <div id="histStatus" class="status"></div>
   </section>
   <section class="src">
@@ -642,10 +643,11 @@ async function loadSummary() {
   const ls = localStorage.getItem('rw_summary');
   if (ls) { SUMMARY = JSON.parse(ls); SUMMARY._from = 'this browser (localStorage) – download it and commit history_summary.json'; }
 }
-async function buildSummary() {
+async function buildSummary(only) {
   const st = $('histStatus');
   const partial = JSON.parse(localStorage.getItem('rw_partial') || '{}');
-  const towns = partial.towns || {}, daily = window.RW_DAILY || {};
+  const towns = only ? { ...SUMMARY.towns } : (partial.towns || {}), daily = window.RW_DAILY || {};
+  if (only) delete towns[only];
   const extra = `start_date=${CONFIG.HISTORY_START}&end_date=${CONFIG.HISTORY_END}`;
   const meanOf = r => { const v = r.daily.river_discharge.filter(x => x != null); return v.reduce((a, b) => a + b, 0) / v.length; };
   const logErr = (m, ref) => Math.abs(Math.log(m / ref));
@@ -660,14 +662,26 @@ async function buildSummary() {
     const checked = [{ lat: r.latitude, lon: r.longitude, mean_m3s: round(centreMean, 1), period: 'full' }];
     let choice = 'town point (model mean within 40% of gauge mean)';
     // town point off by more than 40%: look at the 8 neighbouring 0.05° cells over one year
-    if (logErr(centreMean, cfg.ref_mean_m3s) > Math.log(1.4)) {
+    if (only || logErr(centreMean, cfg.ref_mean_m3s) > Math.log(1.4)) {
       await wait(20, `${town}: town cell mean ${round(centreMean, 1)} m³/s vs gauge ~${cfg.ref_mean_m3s}; checking neighbouring cells`);
       const cands = [];
       for (const dy of [0, -0.05, 0.05]) for (const dx of [0, -0.05, 0.05]) if (dy || dx) cands.push({ lat: round(cfg.lat + dy, 3), lon: round(cfg.lon + dx, 3) });
       const res = await fetchFloodMulti(cands, 'start_date=2024-01-01&end_date=2024-12-31');
       const scored = res.map(x => ({ lat: x.latitude, lon: x.longitude, mean_m3s: round(meanOf(x), 1), period: '2024 only' }));
       checked.push(...scored);
-      const best = [...scored].sort((a, b) => logErr(a.mean_m3s, cfg.ref_mean_m3s) - logErr(b.mean_m3s, cfg.ref_mean_m3s))[0];
+      let best = [...scored].sort((a, b) => logErr(a.mean_m3s, cfg.ref_mean_m3s) - logErr(b.mean_m3s, cfg.ref_mean_m3s))[0];
+      // single-town rebuild: also search the next ring out (±0.1°), in two small batches for the rate limit
+      if (only) {
+        const ring = [];
+        for (const dy of [-0.1, -0.05, 0, 0.05, 0.1]) for (const dx of [-0.1, -0.05, 0, 0.05, 0.1])
+          if (Math.abs(dy) > 0.06 || Math.abs(dx) > 0.06) ring.push({ lat: round(cfg.lat + dy, 3), lon: round(cfg.lon + dx, 3) });
+        for (const batch of [ring.slice(0, 8), ring.slice(8)]) {
+          await wait(25, `${town}: searching a wider area for the main river`);
+          const more = await fetchFloodMulti(batch, 'start_date=2024-01-01&end_date=2024-12-31');
+          checked.push(...more.map(x => ({ lat: x.latitude, lon: x.longitude, mean_m3s: round(meanOf(x), 1), period: '2024 only' })));
+        }
+        best = checked.filter(c => c.period === '2024 only').sort((a, b) => logErr(a.mean_m3s, cfg.ref_mean_m3s) - logErr(b.mean_m3s, cfg.ref_mean_m3s))[0];
+      }
       if (logErr(best.mean_m3s, cfg.ref_mean_m3s) < logErr(centreMean, cfg.ref_mean_m3s)) {
         await wait(20, `${town}: fetching full history for neighbour cell ${best.lat}, ${best.lon}`);
         r = (await fetchFloodMulti([{ lat: best.lat, lon: best.lon }], extra))[0];
@@ -683,13 +697,15 @@ async function buildSummary() {
     localStorage.setItem('rw_partial', JSON.stringify({ towns }));
   }
   localStorage.removeItem('rw_partial');
+  const order = Object.keys(CONFIG.TOWNS);
+  const sorted = Object.fromEntries(order.filter(t => towns[t]).map(t => [t, towns[t]]));
   SUMMARY = { built_at: new Date().toISOString(), period: `${CONFIG.HISTORY_START} to ${CONFIG.HISTORY_END}`,
-    source: 'Open-Meteo Flood API (GloFAS v4 reanalysis, daily river_discharge)', percentile_method: 'linear interpolation (= Sheets PERCENTILE.INC)', towns };
+    source: 'Open-Meteo Flood API (GloFAS v4 reanalysis, daily river_discharge)', percentile_method: 'linear interpolation (= Sheets PERCENTILE.INC)', towns: sorted };
   SUMMARY.area_manager_answer = areaManagerAnswer(SUMMARY);
   localStorage.setItem('rw_summary', JSON.stringify(SUMMARY));
   SUMMARY._from = 'just built in this browser – download it and commit history_summary.json';
   window.RW_DAILY = daily;
-  st.innerHTML = '<span class="ok">History summary built and stored. Download history_summary.json and add it to the repository.</span>';
+  st.innerHTML = `<span class="ok">${only ? `${only} rebuilt (cell ${towns[only].lat}, ${towns[only].lon}, mean ${towns[only].mean_m3s} m³/s).` : 'History summary built and stored.'} Download history_summary.json and replace the one in the repository.</span>`;
   renderSummary();
 }
 function download(name, text, type) {
@@ -714,6 +730,13 @@ $('dlCsv').onclick = async () => {
   }
   download(`${town}_daily_flow_${CONFIG.HISTORY_START}_${CONFIG.HISTORY_END}.csv`, 'date,river_discharge_m3s\n' + d.time.map((t, i) => `${t},${d.q[i] ?? ''}`).join('\n'), 'text/csv');
 };
+$('rebuildTown').onclick = async () => {
+  const town = $('csvTown').value;
+  if (!SUMMARY || !town) return;
+  $('rebuildTown').disabled = true;
+  try { await buildSummary(town); } catch (e) { $('histStatus').innerHTML = `<span class="err">Rebuild of ${esc(town)} failed: ${esc(e.message)}. Wait a few minutes and try again.</span>`; }
+  $('rebuildTown').disabled = false;
+};
 $('buildHist').onclick = async () => {
   $('buildHist').disabled = true;
   try { await buildSummary(); } catch (e) { $('histStatus').innerHTML = `<span class="err">History build failed: ${esc(e.message)}. Towns already done are kept – wait a few minutes and press Rebuild again to resume.</span>`; }
@@ -728,6 +751,10 @@ function renderSummary() {
   const winters = Object.keys(Object.values(T)[0].winters);
   $('eventTable').innerHTML = `<tr><th>Events ≥ 99th (Oct–Mar)</th>${winters.map(w => `<th>${w}</th>`).join('')}<th>Total</th><th>First 4</th><th>Last 4</th><th>Days ≥ 99th</th><th>Longest (days)</th></tr>` +
     Object.entries(T).map(([t, s]) => `<tr><td>${t}</td>${winters.map(w => `<td>${s.winters[w].events}</td>`).join('')}<td><b>${s.total_events}</b></td><td>${s.first_four_winters_events}</td><td>${s.last_four_winters_events}</td><td>${s.total_days_at_or_above_p99}</td><td>${s.longest_event_days}</td></tr>`).join('');
+  const checks = [['Mallow', 'Fermoy', 'Blackwater'], ['Carrick-on-Shannon', 'Athlone', 'Shannon']].filter(([u, d]) => T[u] && T[d]).map(([u, d, r]) =>
+    T[d].mean_m3s > T[u].mean_m3s ? `<span class="ok">✓ ${r}: ${d} (${T[d].mean_m3s}) carries more than upstream ${u} (${T[u].mean_m3s})</span>`
+      : `<span class="err">✗ ${r}: ${d} (${T[d].mean_m3s}) should carry more than upstream ${u} (${T[u].mean_m3s}) – ${d}'s cell is probably on a tributary; use "Rebuild that town only"</span>`);
+  $('histMeta').innerHTML += `<div style="margin-top:6px"><b>Same-river checks:</b> ${checks.join(' · ')}</div>`;
   const a = SUMMARY.area_manager_answer;
   $('amBox').innerHTML = `<p><b>Area Manager (computed by code):</b> first in line for a study: <b>${a.first_in_line}</b>${a.tied_on_events.length ? ` (tied on events with ${a.tied_on_events.join(', ')}; broken on days at or above the 99th)` : ''}; ${a.trend}. <span class="muted">${esc(a.cannot_tell)}</span></p>`;
   $('csvTown').innerHTML = Object.keys(T).map(t => `<option>${t}</option>`).join('');
@@ -939,4 +966,4 @@ $('refresh').onclick = async () => {
 })();
 </script>
 </body>
-</html>
+</html>  
