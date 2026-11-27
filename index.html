@@ -5,53 +5,103 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>River Watch – flood decision support</title>
 <style>
-  :root { --blue:#0b4f7c; --bg:#f4f7fa; --line:#d5dde5; --red:#b3261e; --amber:#a15c00; --green:#1e7a3c; }
-  * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin:0; background:var(--bg); color:#1b1f23; font-size:15px; }
-  header { background:var(--blue); color:#fff; padding:14px 20px; }
-  header h1 { margin:0; font-size:22px; }
-  header p { margin:4px 0 0; opacity:.9; font-size:13px; }
-  main { max-width:1200px; margin:0 auto; padding:16px; }
-  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:16px; }
-  h2 { font-size:17px; margin:0 0 10px; color:var(--blue); }
-  .disclaimer { background:#fff4e5; border:1px solid #f0c27b; padding:8px 12px; border-radius:6px; font-weight:600; margin-bottom:16px; }
-  label { font-size:13px; font-weight:600; display:block; margin:6px 0 2px; }
-  input[type=text], input[type=password], select, textarea { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:5px; font-size:14px; font-family:inherit; }
-  .row { display:flex; gap:12px; flex-wrap:wrap; }
-  .row > div { flex:1 1 200px; }
-  button { background:var(--blue); color:#fff; border:0; border-radius:5px; padding:8px 12px; font-size:14px; cursor:pointer; margin:4px 4px 0 0; }
-  button.secondary { background:#e6edf3; color:#1b1f23; }
-  button:disabled { opacity:.5; cursor:wait; }
-  table { border-collapse:collapse; width:100%; font-size:13px; }
-  th, td { border:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:top; }
-  th { background:#eef3f7; }
-  .scroll { overflow-x:auto; }
-  .lvl-Normal { color:var(--green); font-weight:700; }
-  .lvl-Standby { color:var(--amber); font-weight:700; }
-  .lvl-Barriers { color:var(--red); font-weight:700; }
+  :root {
+    --g900:#0f3d2e; --g800:#14532d; --g700:#166534; --g600:#15803d; --g500:#22a05a; --g100:#dcf5e5; --g50:#f0faf3;
+    --bg:#f3f8f4; --card:#ffffff; --line:#d9e7dd; --text:#16241c; --muted:#5f7368;
+    --red:#c0352b; --red-bg:#fde8e6; --amber:#b45f06; --amber-bg:#fff1dc; --ok:#1f7a45; --ok-bg:#e3f6ea;
+    --radius:14px; --shadow:0 1px 2px rgba(16,61,46,.06), 0 6px 20px rgba(16,61,46,.07);
+  }
+  * { box-sizing:border-box; }
+  body { font-family:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin:0; background:var(--bg); color:var(--text); font-size:15px; line-height:1.45; }
+  header { background:linear-gradient(135deg, var(--g900) 0%, var(--g700) 55%, var(--g500) 100%); color:#fff; text-align:center; padding:38px 20px 64px; }
+  header .logo { font-size:40px; line-height:1; }
+  header h1 { margin:8px 0 6px; font-size:34px; font-weight:800; letter-spacing:-.5px; }
+  header p { margin:0 auto; max-width:640px; opacity:.92; font-size:15px; }
+  .chips { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:16px; }
+  .chip { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28); padding:5px 12px; border-radius:999px; font-size:12.5px; font-weight:600; }
+  main { max-width:1180px; margin:-40px auto 0; padding:0 16px 32px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px 22px; margin-bottom:18px; }
+  h2 { font-size:18px; margin:0 0 14px; color:var(--g800); font-weight:700; }
+  .disclaimer { background:#fffaf0; border:1px solid #f2d7a6; color:#7a4a05; padding:12px 16px; border-radius:var(--radius); font-weight:600; margin-bottom:18px; text-align:center; box-shadow:var(--shadow); }
+  details > summary { cursor:pointer; list-style:none; font-size:18px; font-weight:700; color:var(--g800); display:flex; justify-content:space-between; align-items:center; }
+  details > summary::-webkit-details-marker { display:none; }
+  details > summary::after { content:"▾"; color:var(--muted); transition:transform .2s; }
+  details:not([open]) > summary::after { transform:rotate(-90deg); }
+  details[open] > summary { margin-bottom:12px; }
+  label { font-size:13px; font-weight:600; display:block; margin:10px 0 4px; color:var(--g900); }
+  input[type=text], input[type=password], select, textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:15px; font-family:inherit; background:#fbfdfb; transition:border .15s, box-shadow .15s; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--g500); box-shadow:0 0 0 3px rgba(34,160,90,.18); }
+  .row { display:flex; gap:14px; flex-wrap:wrap; }
+  .row > div { flex:1 1 220px; }
+  button { background:var(--g600); color:#fff; border:0; border-radius:999px; padding:10px 18px; font-size:14px; font-weight:600; cursor:pointer; margin:10px 6px 0 0; transition:background .15s, transform .05s; font-family:inherit; }
+  button:hover { background:var(--g700); }
+  button:active { transform:translateY(1px); }
+  button.secondary { background:var(--g50); color:var(--g800); border:1px solid var(--line); }
+  button.secondary:hover { background:var(--g100); }
+  button:disabled { opacity:.55; cursor:wait; }
+  .quick { display:flex; flex-wrap:wrap; gap:8px; }
+  .quick button { margin:0; background:var(--g50); color:var(--g800); border:1px solid var(--line); font-size:13.5px; font-weight:500; }
+  .quick button:hover { background:var(--g100); border-color:var(--g500); }
+  table { border-collapse:separate; border-spacing:0; width:100%; font-size:13px; border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-top:6px; }
+  th, td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  th { background:var(--g50); color:var(--g900); font-weight:700; font-size:12.5px; }
+  tr:nth-child(even) td { background:#fbfdfb; }
+  .scroll { overflow-x:auto; margin-bottom:10px; }
+  .pill { display:inline-block; padding:3px 10px; border-radius:999px; font-weight:700; font-size:12.5px; white-space:nowrap; }
+  .lvl-Normal { color:var(--ok); background:var(--ok-bg); }
+  .lvl-Standby { color:var(--amber); background:var(--amber-bg); }
+  .lvl-Barriers { color:var(--red); background:var(--red-bg); }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; margin:4px 0 14px; }
+  .tile { border:1px solid var(--line); border-radius:12px; padding:14px 16px; background:var(--g50); }
+  .tile .n { font-size:28px; font-weight:800; line-height:1.1; }
+  .tile .t { font-size:12.5px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+  .tile .w { font-size:12.5px; margin-top:4px; color:var(--text); }
+  .tile.barriers { background:var(--red-bg); border-color:#f5c4bf; } .tile.barriers .n { color:var(--red); }
+  .tile.standby { background:var(--amber-bg); border-color:#f3d3a3; } .tile.standby .n { color:var(--amber); }
+  .tile.normal { background:var(--ok-bg); border-color:#bfe6cc; } .tile.normal .n { color:var(--ok); }
+  .tile.crews .n { color:var(--g800); }
   .flag { color:var(--red); font-weight:600; }
-  .reh { background:#fde7f3; color:#8a1457; padding:1px 5px; border-radius:4px; font-size:12px; font-weight:700; }
-  .muted { color:#5b6670; font-size:12px; }
-  .src { font-size:12px; color:#5b6670; }
-  #answer { line-height:1.5; }
-  #answer table { margin:8px 0; }
-  .msg { border-top:1px solid var(--line); padding:10px 0; }
-  .msg .q { font-weight:700; margin-bottom:6px; }
-  .quick button { background:#e6edf3; color:#1b1f23; font-size:13px; }
-  .status { font-size:13px; margin-top:6px; }
-  .ok { color:var(--green); } .err { color:var(--red); }
-  code { background:#eef3f7; padding:1px 4px; border-radius:3px; }
+  .reh { background:#fde7f3; color:#8a1457; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; }
+  .muted { color:var(--muted); font-size:12.5px; }
+  .src { font-size:12px; color:var(--muted); }
+  #answer { line-height:1.6; }
+  #answer table { margin:10px 0; }
+  .msg { background:var(--g50); border:1px solid var(--line); border-left:4px solid var(--g500); border-radius:12px; padding:14px 18px; margin-top:14px; }
+  .msg > summary.q { font-weight:700; color:var(--g800); cursor:pointer; list-style:none; display:flex; align-items:center; gap:10px; }
+  .msg > summary.q::-webkit-details-marker { display:none; }
+  .msg > summary.q::before { content:"▸"; color:var(--g600); transition:transform .2s; }
+  .msg[open] > summary.q::before { transform:rotate(90deg); }
+  .msg > summary.q .when { margin-left:auto; font-weight:500; font-size:12px; color:var(--muted); white-space:nowrap; }
+  .msg:not([open]) { padding-top:10px; padding-bottom:10px; background:#fff; }
+  .msg:not([open]):hover { background:var(--g50); }
+  .msg .body { margin-top:8px; }
+  .msg p { margin:6px 0; }
+  .status { font-size:13.5px; margin-top:10px; }
+  .ok { color:var(--ok); } .err { color:var(--red); }
+  code { background:var(--g50); padding:1px 5px; border-radius:4px; font-size:12.5px; }
+  a { color:var(--g700); }
+  footer { text-align:center; color:var(--muted); font-size:12.5px; padding:8px 16px 30px; }
+  @media (max-width:640px) { header h1 { font-size:27px; } section { padding:16px; } }
 </style>
 </head>
 <body>
 <header>
+  <div class="logo">🌊</div>
   <h1>River Watch</h1>
-  <p>Decision support for the shared flood response team – eight Irish towns. Code computes, the AI explains, the Duty Officer decides.</p>
+  <p>Flood decision support for the shared response team covering eight Irish towns. Code computes, the AI explains, the Duty Officer decides.</p>
+  <div class="chips">
+    <span class="chip">📡 Live river forecasts</span>
+    <span class="chip">⚠️ Met Éireann warnings</span>
+    <span class="chip">📋 Flood Plan 2026/27</span>
+    <span class="chip">👤 A person decides</span>
+  </div>
 </header>
 <main>
-  <div class="disclaimer">AI can make mistakes; a person makes the final decision. River Watch recommends – it never sends a crew. The Duty Officer records the decision and the reason by 16:00.</div>
+  <div class="disclaimer">⚠️ AI can make mistakes; a person makes the final decision. River Watch recommends – it never sends a crew. The Duty Officer records the decision and the reason by 16:00.</div>
   <section id="settings">
-    <h2>Settings (your key stays in this browser only)</h2>
+   <details id="settingsBox" open>
+    <summary>⚙️ Settings <span class="muted" style="font-weight:500;margin-left:auto;margin-right:10px">your key stays in this browser only</span></summary>
     <div class="row">
       <div>
         <label for="provider">AI provider</label>
@@ -80,9 +130,10 @@
     <button id="saveKey">Save settings</button>
     <button id="forgetKey" class="secondary">Forget key</button>
     <div id="keyStatus" class="status muted"></div>
+   </details>
   </section>
   <section>
-    <h2>Ask River Watch</h2>
+    <h2>💬 Ask River Watch</h2>
     <div class="quick">
       <button data-q="What is tonight's plan?">What is tonight's plan?</button>
       <button data-q="Why is Fermoy at that level?">Why is Fermoy at that level?</button>
@@ -92,25 +143,27 @@
     </div>
     <label for="question">Your question</label>
     <textarea id="question" rows="2" placeholder="Ask about tonight's plan, a town, a what-if, or the flood-defence study"></textarea>
-    <button id="ask">Ask (re-reads the Sheet and every live source)</button>
-    <button id="refresh" class="secondary">Refresh data only (no AI call)</button>
+    <button id="ask">Ask River Watch</button>
+    <button id="refresh" class="secondary">↻ Refresh live data</button>
     <button id="clearChat" class="secondary">Clear conversation</button>
+    <div class="muted">Every question re-reads the team Sheet, the river forecast and the warnings at that moment.</div>
     <div id="askStatus" class="status"></div>
     <div id="answer"></div>
   </section>
   <section>
-    <h2>Tonight's plan – computed by code from the Flood Plan (the working)</h2>
+    <h2>📋 Tonight's plan <span class="muted" style="font-weight:500">computed by code from the Flood Plan – the working</span></h2>
+    <div id="tiles" class="tiles"></div>
     <div id="planMeta" class="muted">Not loaded yet – press "Refresh data only" or ask a question.</div>
     <div class="scroll"><table id="planTable"></table></div>
     <div id="crewBox"></div>
   </section>
   <section>
-    <h2>Live sources used for the latest answer</h2>
+    <h2>📡 Live sources used for the latest answer</h2>
     <div id="sources" class="muted">Not loaded yet.</div>
     <div id="warnBox"></div>
   </section>
   <section>
-    <h2>History summary (computed once, stored – not sent to the AI as daily values)</h2>
+    <h2>📈 History summary <span class="muted" style="font-weight:500">computed once and stored – not sent to the AI as daily values</span></h2>
     <div id="histMeta" class="muted"></div>
     <div class="scroll"><table id="histTable"></table></div>
     <div class="scroll"><table id="eventTable"></table></div>
@@ -122,7 +175,7 @@
     <div id="histStatus" class="status"></div>
   </section>
   <section class="src">
-    <h2>Sources and attribution</h2>
+    <h2>📚 Sources and attribution</h2>
     <ul>
       <li>River flow forecast and history: Open-Meteo Flood API (<code>flood-api.open-meteo.com</code>), daily <code>river_discharge</code> from GloFAS v4, Copernicus Emergency Management Service. Data CC BY 4.0. "Weather data by Open-Meteo.com"; "Generated using Copernicus Emergency Management Service information".</li>
       <li>Weather warnings: Met Éireann open data (<code>www.met.ie/Open_Data/json/warning_IRELAND.json</code>), CC BY 4.0. "Source: Met Éireann".</li>
@@ -131,6 +184,7 @@
     </ul>
   </section>
 </main>
+<footer>River Watch · a decision-support prototype · AI can make mistakes; a person makes the final decision.</footer>
 <script>
 // ==LOGIC START==
 const CONFIG = {
@@ -473,6 +527,7 @@ function loadSettings() {
   $('model').value = localStorage.getItem('rw_model_' + p) || DEFAULT_MODELS[p];
   $('apikey').value = localStorage.getItem('rw_key_' + p) || '';
   $('sheetid').value = localStorage.getItem('rw_sheet') || CONFIG.SHEET_ID;
+  $('settingsBox').open = !$('apikey').value;
   $('keyStatus').textContent = $('apikey').value ? `A ${p} key is saved in this browser (localStorage). It is sent only to ${p}.` : 'No key saved. Paste a key and press Save.';
 }
 $('provider').onchange = () => {
@@ -652,6 +707,13 @@ function renderSummary() {
   $('csvTown').innerHTML = Object.keys(T).map(t => `<option>${t}</option>`).join('');
 }
 function renderPlan(plan, src) {
+  const by = l => plan.towns.filter(t => t.level === l).map(t => t.town);
+  const used = Object.values(plan.crews).reduce((a, c) => a + c.towns_tonight.length, 0);
+  const cap = Object.values(plan.crews).reduce((a, c) => a + c.capacity, 0);
+  const flagged = plan.towns.filter(t => t.flags.some(f => /Area Manager/.test(f))).map(t => t.town);
+  $('tiles').innerHTML = [['barriers', 'Barriers', by('Barriers')], ['standby', 'Standby', by('Standby')], ['normal', 'Normal', by('Normal')]]
+    .map(([c, l, ts]) => `<div class="tile ${c}"><div class="t">${l}</div><div class="n">${ts.length}</div><div class="w">${esc(ts.join(', ') || '–')}</div></div>`).join('') +
+    `<div class="tile crews"><div class="t">Crew places used</div><div class="n">${used} / ${cap}</div><div class="w">${flagged.length ? `<span class="flag">Flagged: ${esc(flagged.join(', '))}</span>` : 'Nothing flagged'}</div></div>`;
   $('planMeta').innerHTML = `Computed ${plan.generated_at}${plan.uses_rehearsal_values ? ' <span class="reh">USES REHEARSAL / WHAT-IF VALUES</span>' : ''}${plan.sheet_missing_columns.length ? ` <span class="err">Sheet missing columns: ${plan.sheet_missing_columns.join(', ')}</span>` : ''}`;
   $('planTable').innerHTML = '<tr><th>Town</th><th>River / counties</th><th>Forecast peak m³/s</th><th>95th / 99th</th><th>% vs 99th</th><th>Flow level</th><th>Rain warnings (48 h)</th><th>Recommended level</th><th>Action</th><th>Working and sources</th></tr>' +
     plan.towns.map(t => `<tr>
@@ -660,9 +722,9 @@ function renderPlan(plan, src) {
       <td>${t.peak_m3s ?? '–'}${t.forecast_daily ? `<br><span class="muted">${t.forecast_daily.map(d => `${d.date.slice(5)}: ${d.m3s}`).join('<br>')}</span>` : ''}</td>
       <td>${t.p95_m3s ?? '–'} / ${t.p99_m3s ?? '–'}</td>
       <td>${t.pct_above_p99 ?? '–'}%</td>
-      <td class="lvl-${t.flow_level}">${t.flow_level}</td>
+      <td><span class="pill lvl-${t.flow_level}">${t.flow_level}</span></td>
       <td>${t.warnings.length ? t.warnings.map(w => `${esc(w.level)}: ${esc(w.headline)}`).join('<br>') : 'none'}</td>
-      <td class="lvl-${t.level}">${t.level}</td>
+      <td><span class="pill lvl-${t.level}">${t.level}</span></td>
       <td>${esc(t.action)}${t.flags.length ? `<br><span class="flag">${esc(t.flags.join('; '))}</span>` : ''}</td>
       <td class="src">${esc(t.reasons.join(' · '))}<br>Peak: ${esc(t.peak_source)}<br>Thresholds: ${esc(t.threshold_source)}<br>Resources: ${esc(JSON.stringify(t.resources))}<br>Notes: ${esc(t.notes)}</td>
     </tr>`).join('');
@@ -785,7 +847,11 @@ function md(s) {
   return html;
 }
 function renderChat() {
-  $('answer').innerHTML = CHAT.filter(m => m.display).map(m => `<div class="msg"><div class="q">Q: ${esc(m.q)}</div>${md(m.a)}<div class="muted">${esc(m.meta)}</div></div>`).reverse().join('');
+  // newest answer open, earlier ones collapsed; click a question to expand or minimise it
+  const msgs = CHAT.filter(m => m.display).reverse();
+  $('answer').innerHTML = msgs.map((m, i) => `<details class="msg"${i === 0 ? ' open' : ''}>
+    <summary class="q"><span>Q: ${esc(m.q)}</span><span class="when">${esc(m.time || '')}</span></summary>
+    <div class="body">${md(m.a)}<div class="muted">${esc(m.meta)}</div></div></details>`).join('');
 }
 async function ask(q) {
   if (!q.trim()) return;
@@ -801,7 +867,7 @@ async function ask(q) {
     const r = await callLLM(messages);
     const n = Number(localStorage.getItem('rw_count') || 0) + 1;
     localStorage.setItem('rw_count', n);
-    CHAT.push({ q, a: r.text, display: true, meta: `${r.p} ${r.model} · ${r.usage} · ${new Date().toLocaleString()} · question #${n} from this browser` });
+    CHAT.push({ q, a: r.text, display: true, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), meta: `${r.p} ${r.model} · ${r.usage} · ${new Date().toLocaleString()} · question #${n} from this browser` });
     renderChat();
     $('askStatus').innerHTML = '<span class="ok">Done.</span>';
   } catch (e) {
