@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-11-27T19:29:23.753Z",
+  "built_at": "2026-11-27T20:12:03.962Z",
   "period": "2016-01-01 to 2025-12-31",
   "source": "Open-Meteo Flood API (GloFAS v4 reanalysis, daily river_discharge)",
   "percentile_method": "linear interpolation (= Sheets PERCENTILE.INC)",
@@ -766,8 +766,8 @@
         52.423,
         -7.942
       ],
-      "lat": 52.375,
-      "lon": -7.974991,
+      "lat": 52.325005,
+      "lon": -7.824997,
       "reference_mean_m3s": 95,
       "reference": "Shannon at Athlone (~4,600 km²)",
       "cell_choice": "neighbour cell closest to gauge mean (town cell looked off-river or on a tributary)",
@@ -825,14 +825,110 @@
           "lon": -7.8749847,
           "mean_m3s": 0.3,
           "period": "2024 only"
+        },
+        {
+          "lat": 52.325005,
+          "lon": -8.024994,
+          "mean_m3s": 0.7,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.325005,
+          "lon": -7.974991,
+          "mean_m3s": 25.8,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.325005,
+          "lon": -7.924988,
+          "mean_m3s": 26.2,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.325005,
+          "lon": -7.8749847,
+          "mean_m3s": 0.3,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.325005,
+          "lon": -7.824997,
+          "mean_m3s": 33.9,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.375,
+          "lon": -8.024994,
+          "mean_m3s": 0.3,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.375,
+          "lon": -7.824997,
+          "mean_m3s": 0.3,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.425003,
+          "lon": -8.024994,
+          "mean_m3s": 22.6,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.425003,
+          "lon": -7.824997,
+          "mean_m3s": 0.6,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.475006,
+          "lon": -8.024994,
+          "mean_m3s": 17.1,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.475006,
+          "lon": -7.824997,
+          "mean_m3s": 0.6,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.525,
+          "lon": -8.024994,
+          "mean_m3s": 16.8,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.525,
+          "lon": -7.974991,
+          "mean_m3s": 13.3,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.525,
+          "lon": -7.924988,
+          "mean_m3s": 1.2,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.525,
+          "lon": -7.8749847,
+          "mean_m3s": 0.3,
+          "period": "2024 only"
+        },
+        {
+          "lat": 52.525,
+          "lon": -7.824997,
+          "mean_m3s": 0.3,
+          "period": "2024 only"
         }
       ],
       "days": 3653,
       "missing_days": 0,
-      "mean_m3s": 20.3,
-      "p95_m3s": 47.2,
-      "p99_m3s": 75.1,
-      "max_m3s": 157.9,
+      "mean_m3s": 27.8,
+      "p95_m3s": 65.1,
+      "p99_m3s": 106.4,
+      "max_m3s": 237.8,
       "winters": {
         "2016/17": {
           "events": 0,
@@ -840,9 +936,9 @@
           "longest_event_days": 0
         },
         "2017/18": {
-          "events": 1,
-          "days_at_or_above_p99": 2,
-          "longest_event_days": 2
+          "events": 0,
+          "days_at_or_above_p99": 0,
+          "longest_event_days": 0
         },
         "2018/19": {
           "events": 0,
@@ -851,7 +947,7 @@
         },
         "2019/20": {
           "events": 2,
-          "days_at_or_above_p99": 3,
+          "days_at_or_above_p99": 4,
           "longest_event_days": 2
         },
         "2020/21": {
@@ -870,8 +966,8 @@
           "longest_event_days": 3
         },
         "2023/24": {
-          "events": 1,
-          "days_at_or_above_p99": 2,
+          "events": 2,
+          "days_at_or_above_p99": 3,
           "longest_event_days": 2
         },
         "2024/25": {
@@ -881,8 +977,8 @@
         }
       },
       "total_events": 11,
-      "first_four_winters_events": 3,
-      "last_four_winters_events": 5,
+      "first_four_winters_events": 2,
+      "last_four_winters_events": 6,
       "total_days_at_or_above_p99": 20,
       "longest_event_days": 3
     },
@@ -1021,8 +1117,8 @@
         "river": "Shannon",
         "total_events": 11,
         "total_days": 20,
-        "first_four": 3,
-        "last_four": 5,
+        "first_four": 2,
+        "last_four": 6,
         "longest": 3
       },
       {
