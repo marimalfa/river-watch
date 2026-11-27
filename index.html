@@ -61,7 +61,26 @@
   .tile.standby { background:var(--amber-bg); border-color:#f3d3a3; } .tile.standby .n { color:var(--amber); }
   .tile.normal { background:var(--ok-bg); border-color:#bfe6cc; } .tile.normal .n { color:var(--ok); }
   .tile.crews .n { color:var(--g800); }
-  .flag { color:var(--red); font-weight:600; }
+  .tname { font-weight:800; font-size:15px; color:var(--g900); }
+  .town-row td { vertical-align:middle; padding:12px 10px; }
+  .pill.big { font-size:13.5px; padding:5px 14px; }
+  .warn-orange { color:#9a4a00; background:#ffe3c2; } .warn-red { color:#fff; background:var(--red); } .warn-yellow { color:#6b5900; background:#fff6bf; }
+  .gauge { position:relative; height:12px; background:#edf3ef; border-radius:999px; margin:16px 0 6px; }
+  .gauge .fill { position:absolute; left:0; top:0; bottom:0; border-radius:999px; background:var(--ok); }
+  .gauge .fill.lvl-Standby { background:#e39a2d; } .gauge .fill.lvl-Barriers { background:var(--red); } .gauge .fill.lvl-Normal { background:var(--g500); }
+  .gauge .mark { position:absolute; top:-5px; bottom:-5px; width:2px; background:#e39a2d; }
+  .gauge .mark.m99 { background:var(--red); }
+  .gauge .mark span { position:absolute; top:-15px; left:-12px; font-size:10px; font-weight:700; color:var(--muted); }
+  .gnums { font-size:12.5px; }
+  button.small { padding:6px 12px; font-size:12.5px; margin:0; white-space:nowrap; }
+  .work-row td { background:var(--g50) !important; }
+  .work { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px; padding:6px 4px; font-size:13px; }
+  .work ul { margin:6px 0 0; padding-left:18px; }
+  .days { display:flex; gap:8px; margin:6px 0 10px; flex-wrap:wrap; }
+  .dayv { background:#fff; border:1px solid var(--line); border-radius:10px; padding:6px 10px; font-size:12px; color:var(--muted); display:flex; flex-direction:column; }
+  .dayv b { color:var(--text); font-size:14px; }
+  .res { display:inline-block; background:#fff; border:1px solid var(--line); border-radius:999px; padding:3px 10px; margin:4px 6px 8px 0; font-size:12.5px; }
+  .flag { color:var(--red); font-weight:600; font-size:12.5px; margin-top:4px; }
   .reh { background:#fde7f3; color:#8a1457; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700; }
   .muted { color:var(--muted); font-size:12.5px; }
   .src { font-size:12px; color:var(--muted); }
@@ -233,6 +252,13 @@ const PROVINCES = {
 };
 const LEVELS = ['Normal', 'Standby', 'Barriers'];
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+function parseNum(v) {
+  let t = String(v ?? '').trim().replace(/\s/g, '');
+  if (!t) return NaN;
+  if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (t.includes(',')) t = t.replace(',', '.');
+  return parseFloat(t);
+}
 const round = (x, d = 1) => (x == null || isNaN(x)) ? null : Math.round(x * 10 ** d) / 10 ** d;
 function parseCSV(text) {
   const rows = []; let row = [], field = '', q = false;
@@ -398,8 +424,8 @@ function computePlan({ sheet, forecasts, warnings, summary, scenario, now }) {
     if (scenario.flow && scenario.flow[name] != null) {
       t.peak_m3s = scenario.flow[name]; t.peak_source = 'WHAT-IF value from the question (hypothetical)';
       t.rehearsal.push(`what-if flow ${scenario.flow[name]} m³/s`);
-    } else if (r.flow_override_m3s !== '' && !isNaN(parseFloat(r.flow_override_m3s))) {
-      t.peak_m3s = parseFloat(r.flow_override_m3s); t.peak_source = 'REHEARSAL value: flow_override_m3s in the team Sheet';
+    } else if (!isNaN(parseNum(r.flow_override_m3s))) {
+      t.peak_m3s = parseNum(r.flow_override_m3s); t.peak_source = 'REHEARSAL value: flow_override_m3s in the team Sheet';
       t.rehearsal.push(`flow_override_m3s = ${t.peak_m3s}`);
     } else if (fc && fc.peak != null) {
       t.peak_m3s = round(fc.peak, 1);
@@ -431,14 +457,14 @@ function computePlan({ sheet, forecasts, warnings, summary, scenario, now }) {
     if (!raise && !yellow.length) t.reasons.push(`No rain warning for ${counties.join(' / ')} in the next 48 h`);
     let level = Math.min(2, flowLevel + (raise ? 1 : 0));
     t.level = LEVELS[level];
-    let sets = parseInt(r.barrier_sets, 10); if (isNaN(sets)) sets = 0;
+    let sets = Math.floor(parseNum(r.barrier_sets)); if (isNaN(sets)) sets = 0;
     if (/barrier set[s]?[^.;]*\b(on loan|loaned|unavailable|not available|damaged|out of service|missing|in repair)/i.test(r.notes || '')) {
       if (sets > 0) t.reasons.push(`Note says barrier set unavailable ("${r.notes}") – treated as 0 sets`);
       sets = 0;
     }
     t.barrier_sets_available = sets;
     t.can_have_barriers = sets > 0;
-    t.resources = { pumps: r.pumps, sandbags: r.sandbags, staff_on_call: r.staff_on_call, barrier_sets: r.barrier_sets };
+    t.resources = { pumps: parseNum(r.pumps), sandbags: parseNum(r.sandbags), staff_on_call: parseNum(r.staff_on_call), barrier_sets: parseNum(r.barrier_sets) };
     t.notes = r.notes;
     if (!hist) t.flags.push('Town not in the stored history summary');
     return t;
@@ -714,20 +740,41 @@ function renderPlan(plan, src) {
   $('tiles').innerHTML = [['barriers', 'Barriers', by('Barriers')], ['standby', 'Standby', by('Standby')], ['normal', 'Normal', by('Normal')]]
     .map(([c, l, ts]) => `<div class="tile ${c}"><div class="t">${l}</div><div class="n">${ts.length}</div><div class="w">${esc(ts.join(', ') || '–')}</div></div>`).join('') +
     `<div class="tile crews"><div class="t">Crew places used</div><div class="n">${used} / ${cap}</div><div class="w">${flagged.length ? `<span class="flag">Flagged: ${esc(flagged.join(', '))}</span>` : 'Nothing flagged'}</div></div>`;
-  $('planMeta').innerHTML = `Computed ${plan.generated_at}${plan.uses_rehearsal_values ? ' <span class="reh">USES REHEARSAL / WHAT-IF VALUES</span>' : ''}${plan.sheet_missing_columns.length ? ` <span class="err">Sheet missing columns: ${plan.sheet_missing_columns.join(', ')}</span>` : ''}`;
-  $('planTable').innerHTML = '<tr><th>Town</th><th>River / counties</th><th>Forecast peak m³/s</th><th>95th / 99th</th><th>% vs 99th</th><th>Flow level</th><th>Rain warnings (48 h)</th><th>Recommended level</th><th>Action</th><th>Working and sources</th></tr>' +
-    plan.towns.map(t => `<tr>
-      <td><b>${esc(t.town)}</b>${t.rehearsal.length ? `<br><span class="reh">${esc(t.rehearsal.join('; '))}</span>` : ''}</td>
-      <td>${esc(t.river)}<br><span class="muted">${esc([t.county, ...t.extra_counties].join(' + '))}</span></td>
-      <td>${t.peak_m3s ?? '–'}${t.forecast_daily ? `<br><span class="muted">${t.forecast_daily.map(d => `${d.date.slice(5)}: ${d.m3s}`).join('<br>')}</span>` : ''}</td>
-      <td>${t.p95_m3s ?? '–'} / ${t.p99_m3s ?? '–'}</td>
-      <td>${t.pct_above_p99 ?? '–'}%</td>
-      <td><span class="pill lvl-${t.flow_level}">${t.flow_level}</span></td>
-      <td>${t.warnings.length ? t.warnings.map(w => `${esc(w.level)}: ${esc(w.headline)}`).join('<br>') : 'none'}</td>
-      <td><span class="pill lvl-${t.level}">${t.level}</span></td>
-      <td>${esc(t.action)}${t.flags.length ? `<br><span class="flag">${esc(t.flags.join('; '))}</span>` : ''}</td>
-      <td class="src">${esc(t.reasons.join(' · '))}<br>Peak: ${esc(t.peak_source)}<br>Thresholds: ${esc(t.threshold_source)}<br>Resources: ${esc(JSON.stringify(t.resources))}<br>Notes: ${esc(t.notes)}</td>
-    </tr>`).join('');
+  $('planMeta').innerHTML = `Computed ${new Date(plan.generated_at).toLocaleString('en-IE', { dateStyle: 'medium', timeStyle: 'short' })}${plan.uses_rehearsal_values ? ' <span class="reh">USES REHEARSAL / WHAT-IF VALUES</span>' : ''}${plan.sheet_missing_columns.length ? ` <span class="err">Sheet missing columns: ${plan.sheet_missing_columns.join(', ')}</span>` : ''}`;
+  const fmt = n => (n == null || isNaN(n)) ? '–' : Number(n).toLocaleString('en-IE', { maximumFractionDigits: 1 });
+  const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' });
+  const gauge = t => {
+    if (t.peak_m3s == null || t.p99_m3s == null) return '<span class="muted">No forecast or thresholds</span>';
+    const scale = Math.max(t.peak_m3s, t.p99_m3s) * 1.15, pc = v => Math.min(100, v / scale * 100).toFixed(1);
+    return `<div class="gauge" title="Forecast peak ${fmt(t.peak_m3s)} m³/s · 95th ${fmt(t.p95_m3s)} · 99th ${fmt(t.p99_m3s)}">
+        <div class="fill lvl-${t.flow_level}" style="width:${pc(t.peak_m3s)}%"></div>
+        <div class="mark" style="left:${pc(t.p95_m3s)}%"><span>95th</span></div>
+        <div class="mark m99" style="left:${pc(t.p99_m3s)}%"><span>99th</span></div>
+      </div>
+      <div class="gnums"><b>${fmt(t.peak_m3s)} m³/s</b> peak · 95th ${fmt(t.p95_m3s)} · 99th ${fmt(t.p99_m3s)}
+        <span class="muted">(${t.pct_above_p99 > 0 ? '+' : ''}${fmt(t.pct_above_p99)}% vs 99th)</span></div>`;
+  };
+  const res = r => `<span class="res">🛡️ ${fmt(r.barrier_sets)} barrier set${r.barrier_sets === 1 ? '' : 's'}</span><span class="res">💧 ${fmt(r.pumps)} pumps</span><span class="res">🧱 ${fmt(r.sandbags)} sandbags</span><span class="res">👷 ${fmt(r.staff_on_call)} staff</span>`;
+  $('planTable').innerHTML = '<tr><th>Town</th><th>Recommended</th><th style="min-width:260px">Forecast peak vs thresholds</th><th>Rain warnings (next 48 h)</th><th>Action tonight</th><th></th></tr>' +
+    plan.towns.map((t, i) => `<tr class="town-row">
+      <td><div class="tname">${esc(t.town)}</div><div class="muted">${esc(t.river)} · ${esc([t.county, ...t.extra_counties].join(' + '))}</div>
+        ${t.rehearsal.length ? `<span class="reh">${esc(t.rehearsal.join('; '))}</span>` : ''}</td>
+      <td><span class="pill big lvl-${t.level}">${t.level}</span>${t.level !== t.flow_level ? `<div class="muted">flow alone: ${t.flow_level}</div>` : ''}</td>
+      <td>${gauge(t)}</td>
+      <td>${t.warnings.length ? t.warnings.map(w => `<span class="pill warn-${esc(w.level)}">${esc(w.level)}</span> <span class="muted">${esc(w.headline)}</span>`).join('<br>') : '<span class="muted">None</span>'}</td>
+      <td>${t.crew ? `<b>🚐 ${esc(t.crew)} crew</b><br>` : ''}<span>${esc(t.action)}</span>${t.flags.length ? `<div class="flag">🚩 ${esc(t.flags.join('; '))}</div>` : ''}</td>
+      <td><button class="secondary small" data-work="${i}">Working ▾</button></td>
+    </tr>
+    <tr class="work-row" id="work-${i}" hidden><td colspan="6"><div class="work">
+      <div><b>Why this level</b><ul>${t.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>
+      <div><b>Forecast by day</b><div class="days">${(t.forecast_daily || []).map(d => `<span class="dayv">${day(d.date)}<b>${fmt(d.m3s)}</b></span>`).join('') || '<span class="muted">–</span>'}</div>
+        <b>Resources tonight</b><div>${res(t.resources)}</div>
+        <b>Notes</b><div class="muted">${esc(t.notes || '–')}</div></div>
+      <div class="src"><b>Sources</b><br>Peak: ${esc(t.peak_source)}<br>Thresholds: ${esc(t.threshold_source)}</div>
+    </div></td></tr>`).join('');
+  $('planTable').querySelectorAll('[data-work]').forEach(b => b.onclick = () => {
+    const row = $('work-' + b.dataset.work); row.hidden = !row.hidden; b.textContent = row.hidden ? 'Working ▾' : 'Hide ▴';
+  });
   $('crewBox').innerHTML = '<p><b>Crews (Rule 6):</b></p><ul>' + Object.entries(plan.crews).map(([c, x]) =>
     `<li>${c} crew → ${x.towns_tonight.length ? x.towns_tonight.join(', ') : 'no barrier jobs'} <span class="muted">(area tonight: ${x.area_tonight.join(', ') || 'none'}${x.restricted_by_note ? ' – restricted by note' : ''})</span></li>`).join('') + '</ul>' +
     (plan.barrier_ranking_rule6.length ? `<p class="muted">Barrier ranking by % above 99th: ${plan.barrier_ranking_rule6.map(r => `${r.town} (${r.pct_above_p99}%)`).join(', ')}</p>` : '');
